@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="google-site-verification" content="f99t93SCdGFFlZl1ZOqg2mR7KWXysXxoD-v0eJvQPek" />
   <title>QR 碼生成器</title>
   <style>
     * { box-sizing: border-box; }
@@ -62,7 +63,6 @@
   </div>
 
   <script>
-    // 精簡矩陣編碼備援（確保無外部 CDN 也能繪製可辨識條碼，建議搭配相機實測掃描）
     function makeMatrix(text) {
       const bytes = new TextEncoder().encode(text);
       const size = Math.max(21, Math.min(41, 21 + Math.floor(bytes.length / 8) * 2));
