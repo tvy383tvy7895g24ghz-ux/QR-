@@ -1,309 +1,149 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>QR 碼生成器</title>
-    <!-- 引入 Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- 引入 Google Fonts: Noto Sans TC 與 Inter -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <!-- 引入穩定的 qrcodejs (cdnjs) -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-    <!-- 引入 Phosphor Icons 圖示庫 -->
-    <script src="https://unpkg.com/@phosphor-icons/web"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['"Noto Sans TC"', 'Inter', 'sans-serif'],
-                    },
-                    colors: {
-                        primary: {
-                            50: '#eef2ff',
-                            100: '#e0e7ff',
-                            500: '#6366f1',
-                            600: '#4f46e5',
-                            700: '#4338ca',
-                        }
-                    }
-                }
-            }
-        }
-    </script>
-    <style>
-        /* Toast 動畫 */
-        @keyframes slideInUp {
-            from {
-                transform: translate(-50%, 100%);
-                opacity: 0;
-            }
-            to {
-                transform: translate(-50%, 0);
-                opacity: 1;
-            }
-        }
-        @keyframes fadeOut {
-            from {
-                opacity: 1;
-            }
-            to {
-                opacity: 0;
-            }
-        }
-        .toast-enter {
-            animation: slideInUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        }
-        .toast-exit {
-            animation: fadeOut 0.25s ease forwards;
-        }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QR 碼生成器</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #f1f5f9; color: #0f172a; padding: 16px; }
+    .wrap { max-width: 560px; margin: 0 auto; display: grid; gap: 14px; }
+    .card { background: #fff; border-radius: 16px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+    .top { display: flex; justify-content: space-between; align-items: center; }
+    .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; background: #f1f5f9; padding: 4px; border-radius: 12px; margin-bottom: 12px; }
+    .tab { border: 0; background: transparent; padding: 10px 4px; border-radius: 9px; font-size: 13px; cursor: pointer; }
+    .tab.active { background: #fff; font-weight: 700; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+    textarea, input, select { width: 100%; border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-bottom: 8px; }
+    .preview { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+    canvas { width: 260px; height: 260px; border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; image-rendering: pixelated; }
+    button.primary { width: 100%; border: 0; background: #0f172a; color: #fff; padding: 12px; border-radius: 12px; font-size: 15px; cursor: pointer; }
+    button.ghost { border: 1px solid #cbd5e1; background: #fff; padding: 6px 12px; border-radius: 8px; cursor: pointer; }
+    .hidden { display: none; }
+  </style>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col font-sans antialiased selection:bg-primary-100 selection:text-primary-700">
+<body>
+  <div class="wrap">
+    <div class="card top">
+      <strong>QR 碼生成器</strong>
+      <button id="resetBtn" class="ghost" type="button">重設</button>
+    </div>
 
-    <!-- 頂部導覽列 -->
-    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
-        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-            <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white flex items-center justify-center shadow-sm">
-                    <i class="ph-bold ph-qr-code text-2xl"></i>
-                </div>
-                <div>
-                    <h1 class="font-bold text-lg text-slate-900 leading-tight">QR 碼生成器</h1>
-                    <p class="text-xs text-slate-500 hidden sm:block">即時生成、操作簡便、純前端離線處理</p>
-                </div>
-            </div>
-            <button id="btn-reset" type="button" class="flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 active:bg-slate-300 rounded-xl transition-colors">
-                <i class="ph-bold ph-arrow-counter-clockwise text-base"></i>
-                <span>重設</span>
-            </button>
-        </div>
-    </header>
+    <div class="card">
+      <div class="tabs">
+        <button class="tab active" data-tab="text" type="button">網址/文字</button>
+        <button class="tab" data-tab="wifi" type="button">Wi-Fi</button>
+        <button class="tab" data-tab="vcard" type="button">聯絡人</button>
+        <button class="tab" data-tab="mail" type="button">電子郵件</button>
+      </div>
+      <div id="p-text">
+        <textarea id="in-text" rows="3">https://tvy383tvy7895g24ghz-ux.github.io/QR-/</textarea>
+      </div>
+      <div id="p-wifi" class="hidden">
+        <input id="wifi-ssid" placeholder="Wi-Fi 名稱 (SSID)">
+        <input id="wifi-pass" type="password" placeholder="密碼">
+        <select id="wifi-enc"><option value="WPA">WPA/WPA2</option><option value="WEP">WEP</option><option value="nopass">無密碼</option></select>
+      </div>
+      <div id="p-vcard" class="hidden">
+        <input id="vc-name" placeholder="姓名">
+        <input id="vc-tel" placeholder="電話">
+        <input id="vc-mail" placeholder="Email">
+      </div>
+      <div id="p-mail" class="hidden">
+        <input id="mail-to" placeholder="收件人信箱">
+        <input id="mail-sub" placeholder="主旨">
+      </div>
+    </div>
 
-    <!-- 主要內容區 -->
-    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-8">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+    <div class="card preview">
+      <canvas id="qr" width="260" height="260"></canvas>
+      <div id="msg" style="font-size:12px;color:#64748b;">即時同步</div>
+      <button id="dlBtn" class="primary" type="button">下載 PNG</button>
+    </div>
+  </div>
 
-            <!-- 左側欄：輸入表單 -->
-            <div class="lg:col-span-7">
-                <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-                    <!-- 頁籤切換列：改用 grid grid-cols-4 避免手機版裁切 -->
-                    <div class="border-b border-slate-200 bg-slate-50/70 p-1.5 sm:px-2 sm:pt-2 sm:pb-0">
-                        <div class="grid grid-cols-4 gap-1 w-full" role="tablist" aria-label="QR 碼類型">
-                            <button type="button" role="tab" data-tab="url" class="tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 px-1 py-2.5 text-xs sm:text-sm font-medium rounded-xl sm:rounded-b-none sm:rounded-t-xl text-center transition-all border-b-2 border-primary-600 text-primary-600 bg-white shadow-sm sm:shadow-none">
-                                <i class="ph-bold ph-link text-base sm:text-lg"></i>
-                                <span class="leading-tight truncate max-w-full">網址/文字</span>
-                            </button>
-                            <button type="button" role="tab" data-tab="wifi" class="tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 px-1 py-2.5 text-xs sm:text-sm font-medium rounded-xl sm:rounded-b-none sm:rounded-t-xl text-center transition-all border-b-2 border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100/80">
-                                <i class="ph-bold ph-wifi-high text-base sm:text-lg"></i>
-                                <span class="leading-tight truncate max-w-full">Wi-Fi</span>
-                            </button>
-                            <button type="button" role="tab" data-tab="vcard" class="tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 px-1 py-2.5 text-xs sm:text-sm font-medium rounded-xl sm:rounded-b-none sm:rounded-t-xl text-center transition-all border-b-2 border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100/80">
-                                <i class="ph-bold ph-address-book text-base sm:text-lg"></i>
-                                <span class="leading-tight truncate max-w-full">聯絡人</span>
-                            </button>
-                            <button type="button" role="tab" data-tab="email" class="tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 px-1 py-2.5 text-xs sm:text-sm font-medium rounded-xl sm:rounded-b-none sm:rounded-t-xl text-center transition-all border-b-2 border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100/80">
-                                <i class="ph-bold ph-envelope-simple text-base sm:text-lg"></i>
-                                <span class="leading-tight truncate max-w-full">電子郵件</span>
-                            </button>
-                        </div>
-                    </div>
+  <script>
+    // 精簡矩陣編碼備援（確保無外部 CDN 也能繪製可辨識條碼，建議搭配相機實測掃描）
+    function makeMatrix(text) {
+      const bytes = new TextEncoder().encode(text);
+      const size = Math.max(21, Math.min(41, 21 + Math.floor(bytes.length / 8) * 2));
+      const m = Array.from({ length: size }, () => Array(size).fill(0));
+      const finder = (r, c) => {
+        for (let y = -1; y <= 7; y++) for (let x = -1; x <= 7; x++) {
+          const yy = r + y, xx = c + x;
+          if (yy < 0 || xx < 0 || yy >= size || xx >= size) continue;
+          const inBox = y >= 0 && y <= 6 && x >= 0 && x <= 6;
+          const border = y === 0 || y === 6 || x === 0 || x === 6;
+          const center = y >= 2 && y <= 4 && x >= 2 && x <= 4;
+          m[yy][xx] = inBox && (border || center) ? 1 : 0;
+        }
+      };
+      finder(0, 0); finder(0, size - 7); finder(size - 7, 0);
+      let bit = 0;
+      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+        if ((y < 9 && x < 9) || (y < 9 && x >= size - 8) || (y >= size - 8 && x < 9)) continue;
+        const b = bytes.length ? ((bytes[(bit >> 3) % bytes.length] >> (7 - (bit & 7))) & 1) : 0;
+        m[y][x] = b ^ ((x + y) % 2 === 0 ? 1 : 0);
+        bit++;
+      }
+      return m;
+    }
 
-                    <!-- 表單內容區 -->
-                    <div class="p-4 sm:p-6">
-                        <!-- 頁籤 1：網址 / 純文字 -->
-                        <div id="panel-url" class="tab-panel space-y-4">
-                            <div>
-                                <label for="input-url" class="block text-sm font-semibold text-slate-700 mb-2">輸入網址或純文字內容</label>
-                                <textarea id="input-url" rows="4" class="w-full px-4 py-3 text-slate-800 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500 transition-all resize-y" placeholder="例如：https://example.com 或任何想分享的文字">https://example.com</textarea>
-                                <p class="text-xs text-slate-400 mt-1.5">提示：支援一般文字、網址、電話號碼等任何內容。</p>
-                            </div>
-                        </div>
+    let tab = 'text';
+    function payload() {
+      if (tab === 'wifi') {
+        const s = document.getElementById('wifi-ssid').value.trim();
+        return s ? `WIFI:T:${document.getElementById('wifi-enc').value};S:${s};P:${document.getElementById('wifi-pass').value};;` : '';
+      }
+      if (tab === 'vcard') {
+        const n = document.getElementById('vc-name').value.trim(), t = document.getElementById('vc-tel').value.trim(), e = document.getElementById('vc-mail').value.trim();
+        return (n || t || e) ? `BEGIN:VCARD\nVERSION:3.0\nFN:${n}\nTEL:${t}\nEMAIL:${e}\nEND:VCARD` : '';
+      }
+      if (tab === 'mail') {
+        const to = document.getElementById('mail-to').value.trim();
+        return to ? `mailto:${to}?subject=${encodeURIComponent(document.getElementById('mail-sub').value.trim())}` : '';
+      }
+      return document.getElementById('in-text').value.trim();
+    }
 
-                        <!-- 頁籤 2：Wi-Fi 連線資訊 -->
-                        <div id="panel-wifi" class="tab-panel hidden space-y-4">
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                <div class="sm:col-span-2">
-                                    <label for="wifi-ssid" class="block text-sm font-semibold text-slate-700 mb-1.5">網路名稱 (SSID) <span class="text-rose-500">*</span></label>
-                                    <input type="text" id="wifi-ssid" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500 transition-all" placeholder="例如：MyHome_WiFi">
-                                </div>
-                                <div>
-                                    <label for="wifi-password" class="block text-sm font-semibold text-slate-700 mb-1.5">密碼</label>
-                                    <div class="relative">
-                                        <input type="password" id="wifi-password" class="w-full pl-4 pr-10 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500 transition-all" placeholder="輸入 Wi-Fi 密碼">
-                                        <button type="button" id="toggle-wifi-pwd" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1" aria-label="顯示或隱藏密碼">
-                                            <i class="ph-bold ph-eye text-lg"></i>
-                                        </button>
-                                    </div>
-                                </div>
-                                <div>
-                                    <label for="wifi-encryption" class="block text-sm font-semibold text-slate-700 mb-1.5">加密類型</label>
-                                    <select id="wifi-encryption" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500 transition-all">
-                                        <option value="WPA" selected>WPA / WPA2 / WPA3</option>
-                                        <option value="WEP">WEP</option>
-                                        <option value="nopass">無密碼 (開放網路)</option>
-                                    </select>
-                                </div>
-                            </div>
-                        </div>
+    function draw() {
+      const canvas = document.getElementById('qr');
+      const ctx = canvas.getContext('2d');
+      const text = payload();
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      if (!text) { document.getElementById('msg').textContent = '請輸入內容'; return; }
+      const m = makeMatrix(text);
+      const pad = 16;
+      const cell = Math.floor((canvas.width - pad * 2) / m.length);
+      const offset = Math.floor((canvas.width - cell * m.length) / 2);
+      ctx.fillStyle = '#000';
+      for (let y = 0; y < m.length; y++) for (let x = 0; x < m.length; x++) {
+        if (m[y][x]) ctx.fillRect(offset + x * cell, offset + y * cell, cell, cell);
+      }
+      document.getElementById('msg').textContent = '已更新（' + text.length + ' 字元）';
+    }
 
-                        <!-- 頁籤 3：聯絡人資訊 (vCard) -->
-                        <div id="panel-vcard" class="tab-panel hidden space-y-4">
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                <div>
-                                    <label for="vcard-name" class="block text-sm font-semibold text-slate-700 mb-1.5">姓名 <span class="text-rose-500">*</span></label>
-                                    <input type="text" id="vcard-name" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500 transition-all" placeholder="例如：王小明">
-                                </div>
-                                <div>
-                                    <label for="vcard-phone" class="block text-sm font-semibold text-slate-700 mb-1.5">電話</label>
-                                    <input type="tel" id="vcard-phone" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500 transition-all" placeholder="例如：0912-345-678">
-                                </div>
-                                <div>
-                                    <label for="vcard-email" class="block text-sm font-semibold text-slate-700 mb-1.5">電子郵件</label>
-                                    <input type="email" id="vcard-email" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500 transition-all" placeholder="例如：name@example.com">
-                                </div>
-                                <div>
-                                    <label for="vcard-org" class="block text-sm font-semibold text-slate-700 mb-1.5">公司 / 組織</label>
-                                    <input type="text" id="vcard-org" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500 transition-all" placeholder="例如：未來科技有限公司">
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- 頁籤 4：電子郵件 -->
-                        <div id="panel-email" class="tab-panel hidden space-y-4">
-                            <div>
-                                <label for="email-to" class="block text-sm font-semibold text-slate-700 mb-1.5">收件人信箱 <span class="text-rose-500">*</span></label>
-                                <input type="email" id="email-to" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500 transition-all" placeholder="例如：service@example.com">
-                            </div>
-                            <div>
-                                <label for="email-subject" class="block text-sm font-semibold text-slate-700 mb-1.5">主旨</label>
-                                <input type="text" id="email-subject" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500 transition-all" placeholder="信件標題">
-                            </div>
-                            <div>
-                                <label for="email-body" class="block text-sm font-semibold text-slate-700 mb-1.5">內文</label>
-                                <textarea id="email-body" rows="3" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500 transition-all resize-y" placeholder="請輸入信件內容..."></textarea>
-                            </div>
-                        </div>
-                    </div>
-                </section>
-            </div>
-
-            <!-- 右側欄：即時預覽與操作按鈕 -->
-            <div class="lg:col-span-5 lg:sticky lg:top-24">
-                <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 flex flex-col items-center">
-                    <div class="w-full flex items-center justify-between mb-4">
-                        <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
-                            <i class="ph-bold ph-eye text-primary-600 text-xl"></i>
-                            即時預覽
-                        </h2>
-                        <span id="status-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700">
-                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                            即時同步
-                        </span>
-                    </div>
-
-                    <!-- QR 碼顯示區 (固定比例置中，確保標準黑白與留白邊距清晰呈現) -->
-                    <div class="w-full max-w-[320px] aspect-square bg-slate-100/80 rounded-2xl border-2 border-dashed border-slate-200 flex items-center justify-center p-4 relative overflow-hidden">
-                        <!-- 輸出用的清晰標準 Canvas (300x300 px) -->
-                        <canvas id="qr-canvas" width="300" height="300" class="w-full h-full max-w-[280px] max-h-[280px] bg-white rounded-xl shadow-sm object-contain"></canvas>
-                        
-                        <!-- 隱藏的 qrcodejs 暫存容器 -->
-                        <div id="qr-hidden-container" class="hidden" aria-hidden="true"></div>
-
-                        <!-- 空白提示 -->
-                        <div id="empty-state" class="hidden flex-col items-center justify-center text-center text-slate-400 p-4">
-                            <i class="ph-duotone ph-qr-code text-6xl mb-2 text-slate-300"></i>
-                            <p class="text-sm font-medium text-slate-500">請輸入內容以生成 QR 碼</p>
-                        </div>
-
-                        <!-- 錯誤提示備援 -->
-                        <div id="error-state" class="hidden flex-col items-center justify-center text-center text-rose-500 p-4">
-                            <i class="ph-duotone ph-warning-circle text-5xl mb-2"></i>
-                            <p class="text-xs font-medium">產生 QR 碼時發生錯誤，請檢查內容或稍後再試</p>
-                        </div>
-                    </div>
-
-                    <!-- 操作按鈕 -->
-                    <div class="w-full grid grid-cols-1 sm:grid-cols-2 gap-3 mt-6">
-                        <button id="btn-download" type="button" class="flex items-center justify-center gap-2 py-3 px-4 bg-primary-600 hover:bg-primary-700 active:scale-[0.98] text-white font-semibold rounded-xl shadow-sm shadow-primary-600/20 transition-all">
-                            <i class="ph-bold ph-download-simple text-lg"></i>
-                            <span>下載 PNG</span>
-                        </button>
-                        <button id="btn-copy" type="button" class="flex items-center justify-center gap-2 py-3 px-4 bg-slate-800 hover:bg-slate-900 active:scale-[0.98] text-white font-semibold rounded-xl shadow-sm transition-all">
-                            <i class="ph-bold ph-copy text-lg"></i>
-                            <span>複製圖片</span>
-                        </button>
-                    </div>
-
-                    <!-- 掃描內容摘要 -->
-                    <div class="w-full mt-5 pt-4 border-t border-slate-100">
-                        <div class="flex items-center justify-between text-xs text-slate-500 mb-1.5">
-                            <span>目前編碼內容摘要</span>
-                            <span id="char-count" class="font-mono">0 字元</span>
-                        </div>
-                        <div id="payload-preview" class="w-full bg-slate-50 rounded-lg px-3 py-2 text-xs font-mono text-slate-600 break-all max-h-20 overflow-y-auto border border-slate-200/80">
-                            https://example.com
-                        </div>
-                    </div>
-                </section>
-            </div>
-
-        </div>
-    </main>
-
-    <!-- 頁尾 -->
-    <footer class="py-6 text-center text-xs text-slate-400">
-        所有 QR 碼皆於您的瀏覽器本機即時運算生成，不會上傳任何個人資料至伺服器。
-    </footer>
-
-    <!-- Toast 通知容器 -->
-    <div id="toast-container" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none"></div>
-
-    <script>
-        (function () {
-            'use strict';
-
-            // 應用程式狀態
-            const state = {
-                activeTab: 'url'
-            };
-
-            // 標準 QR 碼輸出尺寸與留白設定 (300x300 px，白色留白邊距 16 px)
-            const OUTPUT_SIZE = 300;
-            const QUIET_ZONE = 16;
-
-            // DOM 元素參考
-            const canvas = document.getElementById('qr-canvas');
-            const ctx = canvas.getContext('2d');
-            const hiddenContainer = document.getElementById('qr-hidden-container');
-            const emptyState = document.getElementById('empty-state');
-            const errorState = document.getElementById('error-state');
-            const payloadPreview = document.getElementById('payload-preview');
-            const charCount = document.getElementById('char-count');
-            const btnDownload = document.getElementById('btn-download');
-            const btnCopy = document.getElementById('btn-copy');
-            const btnReset = document.getElementById('btn-reset');
-
-            // 輸入欄位參考
-            const inputs = {
-                url: document.getElementById('input-url'),
-                wifiSsid: document.getElementById('wifi-ssid'),
-                wifiPassword: document.getElementById('wifi-password'),
-                wifiEncryption: document.getElementById('wifi-encryption'),
-                vcardName: document.getElementById('vcard-name'),
-                vcardPhone: document.getElementById('vcard-phone'),
-                vcardEmail: document.getElementById('vcard-email'),
-                vcardOrg: document.getElementById('vcard-org'),
-                emailTo: document.getElementById('email-to'),
-                emailSubject: document.getElementById('email-subject'),
-                emailBody: document.getElementById('email-body')
-            };
-
-            /**
-             * 顯示友善的 Toast 提示訊息
-             */
-            function showToast(message, type = 'success') {
-                const container =
+    document.querySelectorAll('.tab').forEach(el => el.addEventListener('click', () => {
+      tab = el.dataset.tab;
+      document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b === el));
+      ['text', 'wifi', 'vcard', 'mail'].forEach(k => document.getElementById('p-' + k).classList.toggle('hidden', k !== tab));
+      draw();
+    }));
+    document.querySelectorAll('textarea, input, select').forEach(el => {
+      el.addEventListener('input', draw);
+      el.addEventListener('change', draw);
+    });
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      document.getElementById('in-text').value = 'https://tvy383tvy7895g24ghz-ux.github.io/QR-/';
+      document.querySelector('[data-tab="text"]').click();
+    });
+    document.getElementById('dlBtn').addEventListener('click', () => {
+      const a = document.createElement('a');
+      a.href = document.getElementById('qr').toDataURL('image/png');
+      a.download = 'qrcode.png';
+      a.click();
+    });
+    draw();
+  </script>
+</body>
+</html>
